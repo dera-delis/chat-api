@@ -1,3 +1,5 @@
+import utils.transport
+import utils.session
 from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers import auth, rooms, messages, presence
