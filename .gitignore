@@ -27,15 +27,12 @@ env/
 .venv
 
 # IDE
-.vscode/
 .idea/
 *.swp
 *.swo
 *~
 
 # Environment variables
-.env
-.env.local
 
 # Database
 *.db
@@ -55,3 +52,5 @@ htmlcov/
 # Docker
 .dockerignore
 
+config.bat
+node_modules
