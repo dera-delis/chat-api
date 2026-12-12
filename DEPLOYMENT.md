@@ -1,41 +1,79 @@
-# Deployment Guide (Northflank + Upstash)
+# Deployment Guide (Vercel + Neon + Upstash)
 
-This API is intended to run on Northflank with Redis hosted on Upstash.
+This API runs on **Vercel** (native FastAPI / Fluid Compute) with **Neon PostgreSQL** and **Upstash Redis**.
 
-## ✅ Requirements
-- Northflank service (Docker container)
-- Managed Postgres (Northflank or external)
-- Upstash Redis instance (external)
-- WebSocket support enabled on the Northflank service
+GitHub is connected for continuous deployment. CI runs via GitHub Actions.
 
-## 🧩 Required Environment Variables
-Set these in the Northflank service configuration:
+## Architecture
 
 ```
-DATABASE_URL=postgresql://<user>:<pass>@<host>:<port>/<db>
-REDIS_URL=rediss://:<password>@<upstash-host>:<upstash-port>
-SECRET_KEY=change-me
-ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=30
+GitHub push → GitHub Actions (pytest) + Vercel deploy → Neon (Postgres) + Upstash (Redis)
 ```
 
-> For Upstash, use the **rediss://** URL from the Upstash dashboard.
+- **Preview:** every branch / PR gets a Vercel Preview URL
+- **Production:** pushes to `main` deploy to production
+- **WebSockets:** served by the same Vercel Function (`/ws/chat/{room_id}`); clients should reconnect when the function `maxDuration` is reached (Hobby: 300s)
 
-## 🔌 WebSocket Notes
-- Ensure the platform allows WebSocket upgrades.
-- Health check: `GET /health`
-- Docs: `GET /docs`
+## Requirements
 
-## 🧱 Docker Image
-Northflank can build directly from this repo using the `Dockerfile`.
+- Vercel project linked to `dera-delis/chat-api`
+- Neon Postgres (Vercel Marketplace → Storage)
+- Upstash Redis (Vercel Marketplace → Storage)
+- Fluid Compute enabled (default on new projects)
 
-## ✅ Post-deploy Checks
-1. `/health` returns `{ "status": "healthy" }`
-2. `/docs` loads correctly
-3. WebSocket connect:  
-   `wss://<your-domain>/ws/chat/{room_id}?token=<JWT>`
+## Environment Variables
 
-## ⚠️ Production Notes
-- Redis is required for presence + Pub/Sub.
-- Rate limiting and abuse prevention are planned for production.
+Set in Vercel Project Settings (`production`, `preview`, `development`):
 
+| Variable | Source / notes |
+|---|---|
+| `DATABASE_URL` | Neon marketplace connection string |
+| `KV_URL` / `REDIS_URL` | Upstash Redis URL (`rediss://…`). App prefers `KV_URL` when present |
+| `SECRET_KEY` | Strong random JWT secret |
+| `ALGORITHM` | `HS256` |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` |
+| `ENVIRONMENT` | `production` / `preview` / `development` |
+
+## Local deploy / link
+
+```bash
+vercel link --yes --project chat-api
+vercel env pull .env.local
+vercel dev
+```
+
+## Production deploy (CLI)
+
+```bash
+vercel deploy --prod --yes
+```
+
+## Database Migrations
+
+Migrations are **not** run automatically on Vercel. After the first Neon provision (and after schema changes):
+
+```bash
+vercel env pull .env.vercel --environment=production --yes
+# load DATABASE_URL from .env.vercel into your shell, then:
+alembic upgrade head
+```
+
+## Post-deploy Checks
+
+1. `GET /health` → `{ "status": "healthy" }`
+2. `GET /docs` loads Swagger UI
+3. WebSocket: `wss://<your-domain>/ws/chat/{room_id}?token=<JWT>`
+
+## Production Notes
+
+- Redis is required for presence + Pub/Sub across Fluid Compute instances
+- WebSocket connections close at function `maxDuration`; clients must reconnect
+- Rate limiting / abuse prevention are planned for production
+
+## Rollback
+
+Vercel keeps immutable deployments. Roll back from the dashboard or:
+
+```bash
+vercel rollback
+```

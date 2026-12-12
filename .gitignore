@@ -28,11 +28,16 @@ env/
 
 # IDE
 .idea/
+.vscode/
 *.swp
 *.swo
 *~
 
-# Environment variables
+# Environment variables / secrets / local Vercel
+.env
+.env.*
+!.env.example
+.vercel/
 
 # Database
 *.db
@@ -54,5 +59,3 @@ htmlcov/
 
 config.bat
 node_modules
-
-# Keep secrets and local editor settings out of git
