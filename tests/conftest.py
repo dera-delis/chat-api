@@ -5,9 +5,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app.database import Base, get_db
-from app.main import app
 import app.models  # noqa: F401 — register models on Base.metadata
+from app.database import Base, get_db
+from app.main import app as fastapi_app
 
 SQLALCHEMY_DATABASE_URL = os.getenv(
     "TEST_DATABASE_URL",
@@ -43,10 +43,10 @@ def client(db):
         finally:
             pass
 
-    app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app) as test_client:
+    fastapi_app.dependency_overrides[get_db] = override_get_db
+    with TestClient(fastapi_app) as test_client:
         yield test_client
-    app.dependency_overrides.clear()
+    fastapi_app.dependency_overrides.clear()
 
 
 @pytest.fixture
